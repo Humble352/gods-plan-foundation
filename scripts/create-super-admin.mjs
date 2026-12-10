@@ -1,6 +1,7 @@
 // Creates (or promotes) the first Super Admin without sending any email.
 //
 //   node scripts/create-super-admin.mjs <email> "<Full Name>" [site-url]
+//   node scripts/create-super-admin.mjs --ask "<Full Name>"     (prompts for the email)
 //
 // 1. Creates a confirmed Supabase Auth user with no password (or reuses an existing one).
 // 2. Gives them an active super_admin profile.
@@ -12,13 +13,21 @@ import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
+import { createInterface } from "node:readline/promises";
 import { createClient } from "@supabase/supabase-js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const env = Object.fromEntries(readFileSync(join(root, ".env.local"), "utf8").split(/\r?\n/)
   .filter((l) => /^[A-Z_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
 
-const [email, fullName, siteArg] = process.argv.slice(2);
+let [email, fullName, siteArg] = process.argv.slice(2);
+if (email === "--ask") {
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  email = (await rl.question(`Email address for ${fullName}: `)).trim();
+  const again = (await rl.question("Type it again to confirm: ")).trim();
+  rl.close();
+  if (email.toLowerCase() !== again.toLowerCase()) { console.error("The two entries do not match. Nothing was changed."); process.exit(1); }
+}
 if (!email || !/^\S+@\S+\.\S+$/.test(email) || !fullName) {
   console.error('Usage: node scripts/create-super-admin.mjs <email> "<Full Name>" [site-url]');
   process.exit(1);
