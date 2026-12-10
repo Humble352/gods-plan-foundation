@@ -9,7 +9,9 @@ export async function getClientIp(): Promise<string> {
   // otherwise any client could set it to dodge rate limits. Vercel/Netlify set
   // x-real-ip / x-forwarded-for themselves.
   if (process.env.TRUST_CLOUDFLARE_IP === "true" && h.get("cf-connecting-ip")) return h.get("cf-connecting-ip")!;
-  return h.get("x-real-ip") || h.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  // Netlify sets x-nf-client-connection-ip itself (overwriting any client value);
+  // the leftmost x-forwarded-for entry can be supplied by the client.
+  return h.get("x-nf-client-connection-ip") || h.get("x-real-ip") || h.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
 }
 
 /** We never store raw IP addresses — only a salted hash. */

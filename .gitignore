@@ -11,3 +11,6 @@ next-env.d.ts
 # Supabase CLI local state
 supabase/.temp/
 .supabase-*
+
+# Netlify local state
+.netlify/
