@@ -110,7 +110,7 @@ export function PasswordForm() {
     <ActionForm action={updatePassword} submitLabel="Update password" resetOnSuccess>
       {(e) => (
         <div className="grid gap-5 sm:grid-cols-2">
-          <TextField label="New password" name="password" type="password" required autoComplete="new-password" error={e.password} hint="At least 10 characters, with letters and numbers." />
+          <TextField label="New password" name="password" type="password" required autoComplete="new-password" error={e.password} hint="At least 12 characters, with lowercase and uppercase letters and a number." />
           <TextField label="Confirm new password" name="confirm" type="password" required autoComplete="new-password" error={e.confirm} />
         </div>
       )}

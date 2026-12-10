@@ -20,7 +20,7 @@ export async function inviteAdmin(_: FormState, form: FormData): Promise<FormSta
 
     const admin = createServiceClient();
     const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
-      redirectTo: `${siteUrl}/auth/confirm?next=/admin/account`,
+      redirectTo: `${siteUrl}/auth/callback?next=/admin/account`,
       data: { full_name: fullName },
     });
     if (error || !data.user) {

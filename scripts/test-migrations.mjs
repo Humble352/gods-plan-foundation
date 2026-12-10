@@ -1,13 +1,51 @@
-// Runs the Supabase migrations inside an in-memory Postgres (PGlite) with a
-// minimal stub of Supabase's auth/storage schemas, then checks RLS and the
-// separation-of-duties rules. Usage: npm run test:db
-import { PGlite } from "@electric-sql/pglite";
+// Checks RLS and the separation-of-duties rules.
+//
+// Local (default): applies the migrations to an in-memory Postgres (PGlite) with a
+// minimal stub of Supabase's auth/storage schemas.        Usage: npm run test:db
+//
+// Remote (--remote): runs the same checks against the linked hosted Supabase
+// database inside ONE transaction that is always rolled back, so no test users,
+// donations or audit entries are left behind. Each check runs in a savepoint.
+// Needs SUPABASE_DB_PASSWORD in .env.local and a linked project (supabase link).
+//                                                          Usage: npm run test:db:remote
 import { readFileSync, readdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const db = new PGlite();
+const REMOTE = process.argv.includes("--remote");
+const db = REMOTE ? await remoteDb() : new (await import("@electric-sql/pglite")).PGlite();
+
+// Wraps a pg client so it looks like PGlite: query(), exec(), transaction().
+// Everything runs inside one outer transaction; "transactions" become savepoints.
+async function remoteDb() {
+  const { default: pg } = await import("pg");
+  const env = Object.fromEntries(readFileSync(join(root, ".env.local"), "utf8").split(/\r?\n/)
+    .filter((l) => /^[A-Z_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
+  const pooler = readFileSync(join(root, "supabase", ".temp", "pooler-url"), "utf8").trim();
+  const url = new URL(pooler);
+  url.password = encodeURIComponent(env.SUPABASE_DB_PASSWORD);
+  const client = new pg.Client({ connectionString: url.toString(), ssl: { rejectUnauthorized: false } });
+  await client.connect();
+  await client.query("begin");
+  let n = 0;
+  const savepoint = async (fn) => {
+    const sp = `sp${++n}`;
+    await client.query(`savepoint ${sp}`);
+    try { const r = await fn(); await client.query(`release savepoint ${sp}`); return r; }
+    catch (e) { await client.query(`rollback to savepoint ${sp}`); throw e; }
+  };
+  return {
+    query: (sql, params) => savepoint(() => client.query(sql, params)),
+    exec: (sql) => savepoint(() => client.query(sql)),
+    transaction: (fn) => savepoint(async () => {
+      const r = await fn({ query: (sql, params) => client.query(sql, params) });
+      await client.query("reset role");
+      return r;
+    }),
+    finish: async () => { await client.query("rollback"); await client.end(); },
+  };
+}
 let passed = 0;
 let failed = 0;
 
@@ -44,9 +82,15 @@ const U = {
   stranger:  "00000000-0000-0000-0000-000000000007",
 };
 
+if (REMOTE) console.log("Testing the hosted database (all changes rolled back)…");
+else {
 console.log("Setting up Supabase stubs…");
 await db.exec(`
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
+  -- Mirror hosted Supabase's generous defaults so the migrations must revoke them.
+  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+  alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
   create schema auth; create schema storage;
   create table auth.users (id uuid primary key, email text);
   create function auth.uid() returns uuid language sql stable as
@@ -63,11 +107,12 @@ for (const f of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
   try { await db.exec(readFileSync(join(dir, f), "utf8")); ok(`migration ${f}`); }
   catch (e) { bad(`migration ${f}`, e.message); console.log("Aborting."); process.exit(1); }
 }
+}
 
 // Seed admin users
 const roles = { president: "super_admin", content: "content_manager", outreach: "outreach_manager",
   treasurer: "treasurer", finsec: "financial_secretary", auditor: "auditor" };
-for (const [k, id] of Object.entries(U)) await db.query(`insert into auth.users values ($1, $2)`, [id, `${k}@test.local`]);
+for (const [k, id] of Object.entries(U)) await db.query(`insert into auth.users (id, email) values ($1, $2)`, [id, `${k}@test.local`]);
 for (const [k, role] of Object.entries(roles))
   await db.query(`insert into public.admin_profiles (user_id, full_name, email, role) values ($1, $2, $3, $4)`,
     [U[k], k, `${k}@test.local`, role]);
@@ -90,6 +135,10 @@ await expectOk("authenticated non-admin sees zero donations", async () => {
 await expectFail("anon cannot insert projects", () =>
   as("anon", null, "insert into public.projects (slug,title,summary) values ('x','x','x')"), /permission denied|row-level/);
 await expectFail("anon cannot read volunteers", () => as("anon", null, "select * from public.volunteers"), /permission denied/);
+await expectFail("anon cannot write public content tables", () =>
+  as("anon", null, "update public.projects set title='x'"), /permission denied/);
+await expectFail("authenticated cannot truncate (bypasses RLS)", () =>
+  as("authenticated", U.content, "truncate public.projects cascade"), /permission denied/);
 await expectFail("anon cannot run rate limiter", () => as("anon", null, "select public.check_rate_limit('a',1,60)"), /permission denied/);
 await expectOk("unpublished news hidden from anon", async () => {
   await db.query(`insert into public.news_posts (slug,title,body,is_published) values ('draft','Draft','x',false)`);
@@ -255,5 +304,6 @@ await expectFail("anon cannot read project_financials", () => as("anon", null, "
 await expectFail("authenticated users cannot write the audit log", () =>
   as("authenticated", U.president, "insert into public.audit_log (action, table_name) values ('x','y')"), /permission denied/);
 
+if (REMOTE) { await db.finish(); console.log("\nRolled back: the hosted database is unchanged."); }
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

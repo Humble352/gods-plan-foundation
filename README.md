@@ -74,7 +74,8 @@ The site **works without any configuration**. The public pages fall back to the 
 | `npm run build` / `npm start` | Production build / serve |
 | `npm run typecheck` | TypeScript check |
 | `npm test` | Unit tests: amount parsing, CSV formula-injection guard, file-type sniffing, Paystack webhook signatures |
-| `npm run test:db` | Runs all migrations in an in-memory PostgreSQL (PGlite) and checks RLS, role isolation, the two-person finance rules, safeguarding constraints and rate limiting (53 checks) |
+| `npm run test:db` | Runs all migrations in an in-memory PostgreSQL (PGlite) and checks RLS, role isolation, the two-person finance rules, safeguarding constraints and rate limiting (57 checks). The local database copies hosted Supabase's default privileges, so missing revokes are caught |
+| `npm run test:db:remote` | Runs the same checks against the linked hosted database inside one transaction that is always rolled back, so nothing is left behind (needs `SUPABASE_DB_PASSWORD` in `.env.local`) |
 
 ---
 
@@ -86,19 +87,18 @@ The site **works without any configuration**. The public pages fall back to the 
    - with the Supabase CLI: `npx supabase link --project-ref <ref>` then `npx supabase db push`.
 3. **Auth → Providers → Email:** keep Email enabled. **Turn OFF "Allow new users to sign up".** Admins are invited only.
 4. **Auth → URL Configuration:** set *Site URL* to your site (e.g. `https://www.godsplanfoundation.com`). Add `http://localhost:3000/**` and your production URL followed by `/**` to *Redirect URLs*.
-5. **Auth → Email Templates:** change the links so they work with server-side sign-in:
+5. **Email links.** Invite and password-reset emails land on `/auth/callback`, which works with Supabase's default templates. Once custom SMTP is configured you can also enable the branded templates in `supabase/templates/` (commented out in `supabase/config.jsonc`; the free plan refuses custom templates without custom SMTP), or set them by hand:
    - *Invite user*: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite&next=/admin/account`
    - *Reset password*: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/admin/account`
-6. For reliable email delivery in production, set up custom SMTP under **Auth → SMTP Settings** (e.g. Resend or Brevo free tiers). Supabase's built-in sender is rate-limited.
+6. For reliable email delivery in production, set up custom SMTP under **Auth → SMTP Settings** (e.g. Resend or Brevo free tiers). Supabase's built-in sender is rate-limited and only delivers to members of the Supabase organisation, so **custom SMTP is required before inviting other officers**.
 7. **Project Settings → API:** copy the Project URL, the `anon` key and the `service_role` key into your environment variables (see below).
-8. **Create the first Super Admin:**
-   - **Auth → Users → Add user**: enter the President's email and a strong temporary password, and tick *Auto confirm*.
-   - In **SQL Editor**, run:
-     ```sql
-     insert into public.admin_profiles (user_id, full_name, email, role)
-     select id, 'Nancy Bempeh', email, 'super_admin' from auth.users where email = 'PRESIDENT_EMAIL_HERE';
-     ```
-   - Sign in at `/admin/login`, change the password under **My account**, then invite the other officers from **Users & roles**.
+8. **Create the first Super Admin** (no email needed):
+   ```
+   node scripts/create-super-admin.mjs person@example.org "Full Name" [https://your-site]
+   ```
+   It creates a confirmed account with no password, grants `super_admin`, and opens a one-time sign-in link in this computer's browser (the link is never printed). The person chooses their password on **My account**, then invites the other officers from **Users & roles**.
+
+Auth settings live in `supabase/config.jsonc` and are applied with `supabase config push`: public sign-up is **off** (staff are invited), passwords need 12+ characters with lowercase, uppercase and a digit, and changing a password requires a recent sign-in.
 
 The storage buckets (`media` public, `receipts` private) are created by the migration. Uploads go through the server after a role check. File type is checked from the file's own bytes (JPG, PNG and WebP; PDF for receipts), the limit is 5 MB, and files get random names. Receipts are only reachable through signed links that expire after 10 minutes.
 

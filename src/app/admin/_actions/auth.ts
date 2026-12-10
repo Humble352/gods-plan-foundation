@@ -42,7 +42,7 @@ export async function requestPasswordReset(_: FormState, form: FormData): Promis
   if (!z.string().email().safeParse(email).success) return fail("Enter a valid email address.");
   if (!(await rateLimit("reset", 3, 3600))) return fail("Too many requests. Please try again later.");
   const supabase = await createSessionClient();
-  await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${siteUrl}/auth/confirm?next=/admin/account` });
+  await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${siteUrl}/auth/callback?next=/admin/account` });
   // Same response whether or not the account exists (prevents account enumeration).
   return ok("If that email belongs to an administrator, a password reset link has been sent.");
 }
@@ -52,11 +52,18 @@ export async function updatePassword(_: FormState, form: FormData): Promise<Form
     const { supabase } = await assertPermission();
     const password = String(form.get("password") ?? "");
     const confirm = String(form.get("confirm") ?? "");
-    if (password.length < 10) return fail("Use at least 10 characters.", { password: "Use at least 10 characters" });
-    if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) return fail("Include both letters and numbers.", { password: "Include letters and numbers" });
+    if (password.length < 12) return fail("Use at least 12 characters.", { password: "Use at least 12 characters" });
+    if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password))
+      return fail("Include lowercase and uppercase letters and a number.", { password: "Include lowercase, uppercase and a number" });
     if (password !== confirm) return fail("Passwords do not match.", { confirm: "Passwords do not match" });
     const { error } = await supabase.auth.updateUser({ password });
-    if (error) return fail(error.message.includes("same") ? "Choose a password you have not used before." : "Could not update password.");
+    if (error) {
+      const m = error.message.toLowerCase();
+      if (m.includes("same")) return fail("Choose a password you have not used before.");
+      if (m.includes("reauthenticat") || m.includes("recent")) return fail("For security, sign out and sign in again (or use a reset link) before changing your password.");
+      if (m.includes("weak") || m.includes("pwned") || m.includes("password")) return fail("That password is too weak or has appeared in a data breach. Choose another.");
+      return fail("Could not update password.");
+    }
     return ok("Your password has been updated.");
   });
 }
