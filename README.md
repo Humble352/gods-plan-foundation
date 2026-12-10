@@ -104,7 +104,14 @@ The storage buckets (`media` public, `receipts` private) are created by the migr
 
 ---
 
-## 4. Paystack setup (online donations)
+## 4. Paystack setup (optional — currently NOT used)
+
+**Decision (December 2026): the foundation does not use an online payment gateway.** Donors give by bank transfer or Mobile Money:
+- the Treasurer enters the official account details under **Admin → Settings**, and they are shown on the Donate page;
+- donors can also use **Request our payment details** on the Donate page. Requests appear under **Admin → Donation requests** (Treasurer, Financial Secretary and Super Admin can reply; the Auditor can read). A request is not a donation: money is recorded with *Record manual donation* when it arrives, and confirmed by a second officer.
+
+The Paystack integration below stays in the code but is switched off. The online form only appears if `PAYSTACK_SECRET_KEY` is set. If you ever turn it on, update the Terms page, which currently describes manual giving only.
+
 
 **Why Paystack:** it works in Ghana, settles in GHS, accepts cards and Mobile Money (MTN, Telecel, AirtelTigo) on one hosted checkout page, has no setup or monthly fee, and has a documented server-to-server verify API and signed webhooks. Hubtel is a reasonable alternative, but its merchant onboarding and API are heavier for a small team. The payment code sits in two files (`src/lib/paystack.ts`, `src/lib/donations.ts`), so switching providers later is contained.
 

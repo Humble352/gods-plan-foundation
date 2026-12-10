@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { submitContact, submitPartnership, submitVolunteer, lookupDonation } from "@/app/(site)/actions";
-import { partnershipTypes, volunteerInterests } from "@/lib/validation";
+import { submitContact, submitDonationRequest, submitPartnership, submitVolunteer, lookupDonation } from "@/app/(site)/actions";
+import { partnershipTypes, preferredMethods, volunteerInterests } from "@/lib/validation";
 import { ConsentField, FormAlert, SelectField, SpamProtection, SubmitButton, TextArea, TextField, useFormAction } from "./fields";
 
 const privacyConsent = (
@@ -94,6 +94,33 @@ export function PartnershipForm() {
       <SpamProtection />
       <FormAlert state={state} />
       <SubmitButton className="btn-navy" pending={pending}>Send partnership enquiry</SubmitButton>
+    </form>
+  );
+}
+
+export function DonationRequestForm({ projects, defaultProject, currency }:
+  { projects: { value: string; label: string }[]; defaultProject?: string; currency: string }) {
+  const { state, onSubmit, pending } = useFormAction(submitDonationRequest);
+  const ref = useResetOnSuccess(state.ok);
+  const e = state.errors ?? {};
+  return (
+    <form ref={ref} onSubmit={onSubmit} className="relative space-y-5" noValidate>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <TextField label="Full name" name="full_name" required autoComplete="name" error={e.full_name} maxLength={120} />
+        <TextField label="Email" name="email" type="email" required autoComplete="email" error={e.email} maxLength={200} />
+        <TextField label="Phone / WhatsApp" name="phone" type="tel" autoComplete="tel" error={e.phone} maxLength={30} />
+        <SelectField label="How would you like to give?" name="preferred_method" required options={preferredMethods} placeholder="Select an option" error={e.preferred_method} />
+        <TextField label={`Amount you plan to give (${currency})`} name="amount" inputMode="decimal" error={e.amount} maxLength={10} hint="Optional" />
+        <SelectField label="Project" name="project" options={projects} placeholder="General fund (where most needed)" defaultValue={defaultProject ?? ""} error={e.project} />
+      </div>
+      <TextArea label="Message" name="message" error={e.message} maxLength={2000} hint="Optional — anything we should know." />
+      <ConsentField error={e.consent}>
+        I agree that GODS PLAN FOUNDATION may use these details to send me its payment information and acknowledge my gift, as described in the{" "}
+        <Link href="/privacy" className="font-medium text-teal-700 underline">Privacy Policy</Link>.
+      </ConsentField>
+      <SpamProtection />
+      <FormAlert state={state} />
+      <SubmitButton className="btn-primary" pending={pending}>Send me the payment details</SubmitButton>
     </form>
   );
 }

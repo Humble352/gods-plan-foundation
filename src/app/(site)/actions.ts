@@ -7,7 +7,7 @@ import { initializeTransaction, isPaystackConfigured, paystackCurrency } from "@
 import { passesSpamChecks, rateLimit } from "@/lib/security";
 import { createServiceClient, isServiceConfigured } from "@/lib/supabase/admin";
 import {
-  contactSchema, donationSchema, formToObject, partnershipSchema, volunteerSchema, zodErrors, type FormState,
+  contactSchema, donationRequestSchema, donationSchema, formToObject, partnershipSchema, volunteerSchema, zodErrors, type FormState,
 } from "@/lib/validation";
 
 const NOT_CONFIGURED: FormState = {
@@ -49,6 +49,28 @@ export async function submitPartnership(_: FormState, form: FormData): Promise<F
   const { error } = await createServiceClient().from("partnership_enquiries").insert({ ...parsed.data, consent: true });
   if (error) { console.error("[partnership]", error.message); return FAILED; }
   return { ok: true, message: "Thank you for your interest in partnering with us. Our Director of Partnerships will be in touch." };
+}
+
+/** A donor asks to receive the foundation's bank / Mobile Money details privately. */
+export async function submitDonationRequest(_: FormState, form: FormData): Promise<FormState> {
+  const parsed = donationRequestSchema.safeParse(formToObject(form));
+  if (!parsed.success) return { ok: false, message: "Please correct the highlighted fields.", errors: zodErrors(parsed.error) };
+  if (!(await passesSpamChecks(form))) return SPAM;
+  if (!(await rateLimit("donreq", 3, 3600))) return TOO_MANY;
+  if (!isServiceConfigured()) return NOT_CONFIGURED;
+  const sb = createServiceClient();
+  const { amount, project, ...rest } = parsed.data;
+  let projectId: string | null = null;
+  if (project) {
+    const { data } = await sb.from("projects").select("id").eq("slug", project).eq("is_published", true).maybeSingle();
+    projectId = data?.id ?? null;
+  }
+  const { error } = await sb.from("donation_requests").insert({
+    ...rest, consent: true, project_id: projectId,
+    amount_minor: amount ? toMinor(amount) : null, currency: paystackCurrency(),
+  });
+  if (error) { console.error("[donation-request]", error.message); return FAILED; }
+  return { ok: true, message: "Thank you! Our finance team will send you the foundation's official payment details shortly. Please only pay into accounts confirmed by the foundation." };
 }
 
 /**

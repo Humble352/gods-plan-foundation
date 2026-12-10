@@ -41,6 +41,16 @@ const EXPORTS: Record<string, { perm: Permission; run: (sb: NonNullable<Awaited<
       };
     },
   },
+  "donation-requests": {
+    perm: "donationRequests",
+    run: async (sb) => {
+      const { data } = await sb.from("donation_requests").select("*, projects(title)").order("created_at", { ascending: false }).limit(10000);
+      return {
+        rows: (data ?? []).map((d) => ({ ...d, amount: d.amount_minor ? money(d.amount_minor) : "", project: (d.projects as unknown as { title: string } | null)?.title ?? "General fund" })),
+        cols: [["created_at", "Received"], ["full_name", "Name"], ["email", "Email"], ["phone", "Phone"], ["preferred_method", "Preferred method"], ["amount", "Planned amount"], ["currency", "Currency"], ["project", "Project"], ["message", "Message"], ["status", "Status"], ["internal_notes", "Notes"]].map(([key, label]) => ({ key, label })),
+      };
+    },
+  },
   volunteers: {
     perm: "outreach",
     run: async (sb) => {

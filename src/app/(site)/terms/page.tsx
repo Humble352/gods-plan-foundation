@@ -17,7 +17,7 @@ export default function TermsPage() {
           <h2>Donations</h2>
           <ul>
             <li>Donations are voluntary gifts to support the foundation&apos;s charitable work. They are not payments for goods or services.</li>
-            <li>Online payments are processed by Paystack. A donation is recorded as successful only after it has been verified with the payment provider.</li>
+            <li>A donation is recorded only after the funds have been received and confirmed by a second officer of the foundation.</li>
             <li>Where you designate a project, we will use your gift for that project. If a project is fully funded, cannot proceed or is changed, we may apply the gift to a closely related purpose or to our general fund, in line with our charitable objectives.</li>
             <li>If you believe a donation was made in error, please <Link href="/contact">contact us</Link> promptly with your donation reference. Refunds are considered case by case.</li>
             <li>Bank transfers and Mobile Money donations should only be made to the account details published on this official website.</li>

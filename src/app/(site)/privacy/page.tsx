@@ -18,7 +18,8 @@ export default async function PrivacyPage() {
 
           <h2>Information we collect</h2>
           <ul>
-            <li><strong>Donations:</strong> your name, email address, optional phone number, amount, designated project, optional message and preferences (e.g. anonymity). Card and Mobile Money details are entered directly with our payment provider, Paystack — we never see or store them.</li>
+            <li><strong>Donations:</strong> your name, email address, optional phone number, amount, designated project, optional message and preferences (e.g. anonymity). Bank transfers and Mobile Money payments are made through your own bank or mobile wallet; we only see what appears on our statements (such as your name, amount and reference).</li>
+            <li><strong>Requests for payment details:</strong> your name, email address, optional phone number, preferred payment method, and optionally an intended amount, project and message — used only to send you our official payment details and acknowledge your gift.</li>
             <li><strong>Volunteer registrations:</strong> name, contact details, location, skills, interests, availability and motivation.</li>
             <li><strong>Partnership and contact enquiries:</strong> the details and message you submit.</li>
             <li><strong>Website usage:</strong> anonymous page-view counts (the page address only). We do not use advertising or tracking cookies. To prevent abuse we process a one-way, salted hash of your IP address for rate limiting; raw IP addresses are not stored by us.</li>

@@ -228,7 +228,7 @@ export default async function HomePage() {
 
       <CtaBand
         title="Your gift can change a child's story"
-        text="Give securely online by card or Mobile Money, or by bank transfer. Choose a project or support our general fund."
+        text="Give by bank transfer or Mobile Money. Choose a project or support our general fund."
         primary={{ label: "Donate now", href: "/donate" }}
         secondary={{ label: "Explore projects", href: "/projects" }}
       />

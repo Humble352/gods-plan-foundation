@@ -109,6 +109,10 @@ for (const f of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
 }
 }
 
+// Real admins already in a hosted database (counted, then deactivated for the run;
+// the outer transaction is rolled back so they are restored afterwards).
+const realAdmins = REMOTE ? (await db.query("select count(*)::int n from public.admin_profiles")).rows[0].n : 0;
+
 // Seed admin users
 const roles = { president: "super_admin", content: "content_manager", outreach: "outreach_manager",
   treasurer: "treasurer", finsec: "financial_secretary", auditor: "auditor" };
@@ -116,6 +120,11 @@ for (const [k, id] of Object.entries(U)) await db.query(`insert into auth.users 
 for (const [k, role] of Object.entries(roles))
   await db.query(`insert into public.admin_profiles (user_id, full_name, email, role) values ($1, $2, $3, $4)`,
     [U[k], k, `${k}@test.local`, role]);
+
+if (REMOTE && realAdmins) {
+  await db.query("update public.admin_profiles set is_active = false where email not like '%@test.local'");
+  console.log(`(${realAdmins} real admin account(s) deactivated for this run only)`);
+}
 
 console.log("\nPublic access");
 await expectOk("anon reads published projects (5 official)", async () => {
@@ -267,6 +276,29 @@ await expectOk("audit log captured finance changes; auditor can read it", async 
 await expectOk("project_financials view works for finance roles", () =>
   as("authenticated", U.treasurer, "select * from public.project_financials"));
 
+console.log("\nDonation requests (private payment-details requests)");
+await expectOk("finance officers read requests; outreach, content and strangers see none", async () => {
+  await db.query(`insert into public.donation_requests (full_name,email,preferred_method,consent) values ('Req Donor','req@x.com','either',true)`);
+  const n = async (u) => (await as("authenticated", u, "select count(*)::int n from public.donation_requests")).rows[0].n;
+  const got = { finsec: await n(U.finsec), treasurer: await n(U.treasurer), auditor: await n(U.auditor),
+    outreach: await n(U.outreach), content: await n(U.content), stranger: await n(U.stranger) };
+  if (got.finsec !== 1 || got.treasurer !== 1 || got.auditor !== 1 || got.outreach || got.content || got.stranger)
+    throw new Error(JSON.stringify(got));
+});
+await expectFail("anon cannot read donation requests", () => as("anon", null, "select * from public.donation_requests"), /permission denied/);
+await expectFail("anon cannot insert donation requests directly", () =>
+  as("anon", null, "insert into public.donation_requests (full_name,email,preferred_method,consent) values ('a','a@x.com','either',true)"), /permission denied/);
+await expectOk("financial secretary can update a request's status", async () => {
+  const r = await as("authenticated", U.finsec, "update public.donation_requests set status='contacted' returning id");
+  if (r.rows.length !== 1) throw new Error("not updated");
+});
+await expectOk("auditor cannot update requests (0 rows)", async () => {
+  const r = await as("authenticated", U.auditor, "update public.donation_requests set status='closed' returning id");
+  if (r.rows.length !== 0) throw new Error("auditor updated");
+});
+await expectFail("requests require consent", () =>
+  db.query(`insert into public.donation_requests (full_name,email,preferred_method,consent) values ('No','n@x.com','either',false)`), /check/);
+
 console.log("\nSafeguarding");
 await expectFail("cannot publish gallery image without consent", () =>
   db.query(`insert into public.gallery_items (title,image_path,image_url,is_published) values ('a','p','u',true)`), /gallery_publish_requires_consent/);
@@ -288,7 +320,7 @@ await expectOk("service role can generate references", async () => {
 await expectFail("anon cannot generate references", () => as("anon", null, "select public.gen_reference('X')"), /permission denied/);
 await expectOk("admins can read the colleague directory", async () => {
   const r = await as("authenticated", U.finsec, "select count(*)::int n from public.admin_directory()");
-  if (r.rows[0].n !== 6) throw new Error(`got ${r.rows[0].n}`);
+  if (r.rows[0].n !== 6 + realAdmins) throw new Error(`got ${r.rows[0].n}`);
 });
 await expectOk("non-admins get an empty directory", async () => {
   const r = await as("authenticated", U.stranger, "select count(*)::int n from public.admin_directory()");

@@ -28,6 +28,8 @@ export const PERMISSIONS = {
   reportApprove: ["super_admin", "auditor", "treasurer"],
   reportPublish: ["super_admin", "treasurer"],
   financeSettings: ["super_admin", "treasurer"],
+  donationRequests: ["super_admin", "treasurer", "financial_secretary", "auditor"],
+  donationRequestsHandle: ["super_admin", "treasurer", "financial_secretary"],
   safeguardingApprove: ["super_admin"],
   users: ["super_admin"],
   audit: ["super_admin", "auditor"],

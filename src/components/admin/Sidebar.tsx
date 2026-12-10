@@ -5,8 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   BarChart3, ClipboardList, FileText, Handshake, HandHeart, Image as ImageIcon, LayoutDashboard, LogOut, Mail, Menu,
-  Newspaper, Settings, ShieldCheck, UserCog, Users, Wallet, X, FolderHeart, KeyRound,
-} from "lucide-react";
+  Newspaper, Settings, ShieldCheck, UserCog, Users, Wallet, X, FolderHeart, KeyRound, Inbox } from "lucide-react";
 import { LogoMark } from "@/components/site/Logo";
 import { can, ROLE_LABELS, type AdminRole, type Permission } from "@/lib/roles";
 
@@ -21,6 +20,7 @@ const groups: { label: string; items: { href: string; label: string; icon: typeo
   ] },
   { label: "Finance", items: [
     { href: "/admin/donations", label: "Donations", icon: HandHeart, perm: "financeRead" },
+    { href: "/admin/donation-requests", label: "Donation requests", icon: Inbox, perm: "donationRequests" },
     { href: "/admin/finance", label: "Budgets & reports", icon: Wallet, perm: "financeRead" },
   ] },
   { label: "Engagement", items: [

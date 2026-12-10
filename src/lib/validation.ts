@@ -90,6 +90,25 @@ export const donationSchema = z.object({
   consent,
 });
 
+export const preferredMethods = [
+  { value: "bank_transfer", label: "Bank transfer" },
+  { value: "mobile_money", label: "Mobile Money" },
+  { value: "either", label: "Either is fine" },
+] as const;
+
+export const donationRequestSchema = z.object({
+  full_name: requiredText("Full name", 120),
+  email,
+  phone: optionalPhone,
+  preferred_method: z.enum(["bank_transfer", "mobile_money", "either"], { message: "Choose how you would like to give" }),
+  amount: z.string().trim().optional()
+    .refine((s) => !s || /^\d{1,7}(\.\d{1,2})?$/.test(s), "Enter a valid amount, or leave it blank")
+    .transform((s) => (s ? s : null)),
+  project: z.string().trim().max(80).optional().transform((s) => (s ? s : null)),
+  message: optionalText(2000),
+  consent,
+});
+
 export type FormState = {
   ok: boolean;
   message: string;

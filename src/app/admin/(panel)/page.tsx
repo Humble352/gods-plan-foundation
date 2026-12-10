@@ -18,8 +18,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const finance = can(role, "financeRead");
   const outreach = can(role, "outreach");
   const content = can(role, "content");
+  const requests = can(role, "donationRequests");
 
-  const [views, donations, pendingManual, pendingExp, vols, partners, msgs, projects, news] = await Promise.all([
+  const [views, donations, pendingManual, pendingExp, vols, partners, msgs, projects, news, donReqs] = await Promise.all([
     supabase.from("page_views").select("views, path").gte("day", since30),
     finance ? supabase.from("donations").select("amount_minor, paid_at, created_at").eq("status", "successful").gte("created_at", since6m) : null,
     finance ? supabase.from("donations").select("id", { count: "exact", head: true }).eq("provider", "manual").eq("status", "pending") : null,
@@ -29,6 +30,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     outreach ? supabase.from("contact_messages").select("id", { count: "exact", head: true }).eq("status", "new") : null,
     content ? supabase.from("projects").select("id", { count: "exact", head: true }).eq("is_published", true) : null,
     content ? supabase.from("news_posts").select("id", { count: "exact", head: true }).eq("is_published", true) : null,
+    requests ? supabase.from("donation_requests").select("id", { count: "exact", head: true }).eq("status", "new") : null,
   ]);
 
   const viewRows = views.data ?? [];
@@ -57,6 +59,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Page views (30 days)" value={totalViews.toLocaleString()} hint="Anonymous, no cookies" />
         {finance && <Stat label="Verified donations (6 months)" value={formatMoney(sixMonthTotal)} href="/admin/donations?status=successful" />}
+        {requests && <Stat label="New donation requests" value={count(donReqs!)} href="/admin/donation-requests" />}
         {finance && <Stat label="Manual donations awaiting verification" value={count(pendingManual!)} href="/admin/donations?status=pending&provider=manual" />}
         {finance && <Stat label="Expenditures awaiting approval" value={count(pendingExp!)} href="/admin/finance#expenditures" />}
         {outreach && <Stat label="New volunteers" value={count(vols!)} href="/admin/volunteers" />}
