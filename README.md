@@ -157,7 +157,7 @@ See `.env.example`. **Never commit `.env.local`.** Only `NEXT_PUBLIC_*` values r
 ## 6. Deployment
 
 ### Live setup (current)
-The site runs on **Netlify's free plan** at <https://gods-plan-foundation.netlify.app>. Netlify is linked to the private GitHub repository and **rebuilds automatically on every push to `main`**. Environment variables were copied from `.env.local` with `node scripts/netlify-setup.mjs` (run in a terminal where `netlify login` was done; it never prints values). Building locally with `netlify deploy --build` fails on Windows, so let Netlify build from GitHub.
+The site runs on **Netlify's free plan** at <https://gods-plan-foundation.netlify.app>. Netlify is linked to the GitHub repository and **rebuilds automatically on every push to `main`**. The repository is **public** because Netlify's free plan blocked builds from a private repository ("Unrecognized Git contributor"). Never commit secrets: they live only in `.env.local` and in Netlify's environment variables. Environment variables were copied from `.env.local` with `node scripts/netlify-setup.mjs` (run in a terminal where `netlify login` was done; it never prints values). Building locally with `netlify deploy --build` fails on Windows, so let Netlify build from GitHub.
 
 The options below are kept for reference.
 
