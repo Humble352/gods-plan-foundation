@@ -236,3 +236,4 @@ supabase/migrations/   schema, RLS, finance functions, official content
 scripts/test-migrations.mjs   database test-suite (PGlite)
 tests/                 unit tests
 ```
+.
