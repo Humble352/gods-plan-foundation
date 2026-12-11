@@ -14,3 +14,4 @@ supabase/.temp/
 
 # Netlify local state
 .netlify/
+team-photos/

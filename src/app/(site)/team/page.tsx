@@ -46,9 +46,11 @@ export default async function TeamPage() {
             </li>
           ))}
         </ul>
-        <div className="mt-10">
-          <PlaceholderNote>Profile photographs and biographies will be added by the foundation&apos;s administrators.</PlaceholderNote>
-        </div>
+        {team.some((m) => m.name && !m.photo_url) && (
+          <div className="mt-10">
+            <PlaceholderNote>Remaining profile photographs will be added by the foundation&apos;s administrators.</PlaceholderNote>
+          </div>
+        )}
       </section>
       <section className="bg-slate-50 py-20">
         <div className="container-page grid gap-10 lg:grid-cols-2">
