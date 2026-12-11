@@ -79,7 +79,9 @@ export type GalleryItem = {
   id: string;
   title: string;
   caption: string | null;
-  image_url: string;
+  media_type: "image" | "video";
+  image_url: string | null; // for a video: its poster frame, if one was captured
+  video_url: string | null;
   taken_on: string | null;
   project_id: string | null;
 };

@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { ActionForm } from "./ActionForm";
 import { SelectField, TextArea, TextField } from "@/components/forms/fields";
-import { saveImpactReport, saveNews, saveProject, saveTeamMember, uploadGalleryItem } from "@/app/admin/_actions/content";
+import { saveImpactReport, saveNews, saveProject, saveTeamMember } from "@/app/admin/_actions/content";
 import type { NewsPost, Project, TeamMember } from "@/lib/content";
 
 function Check({ name, label, defaultChecked, hint }: { name: string; label: string; defaultChecked?: boolean; hint?: string }) {
@@ -112,32 +112,6 @@ export function TeamEditor({ member }: { member?: TeamMember }) {
           </div>
           <ImageField name="photo" label="Profile photograph" current={member?.photo_url} />
           <Check name="is_published" label="Published" defaultChecked={member?.is_published ?? true} hint="Only publish photographs the person has agreed to share." />
-        </>
-      )}
-    </ActionForm>
-  );
-}
-
-export function GalleryUploader({ projects }: { projects: { value: string; label: string }[] }) {
-  return (
-    <ActionForm action={uploadGalleryItem} submitLabel="Upload photograph" resetOnSuccess>
-      {(e) => (
-        <>
-          <ImageField name="image" label="Photograph" error={e.image} />
-          <div className="grid gap-5 sm:grid-cols-2">
-            <TextField label="Title" name="title" required error={e.title} maxLength={120} />
-            <TextField label="Date taken" name="taken_on" type="date" />
-          </div>
-          <TextArea label="Caption" name="caption" rows={2} maxLength={300} hint="Never include children's names, schools or locations that could identify them." />
-          <SelectField label="Related project" name="project_id" options={projects} placeholder="None" />
-          <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
-            <p className="text-sm font-semibold text-amber-900">Safeguarding &amp; consent</p>
-            <Check name="consent_confirmed" label="I confirm consent has been obtained from the people shown (or their parent / guardian / institution) to publish this photograph." />
-            {e.consent_confirmed && <p className="field-error">You must confirm consent.</p>}
-            <Check name="contains_minors" label="This photograph shows children (under 18)."
-              hint="It will stay unpublished until a Super Admin records safeguarding approval." />
-          </div>
-          <Check name="is_published" label="Publish immediately (if it does not show children)" />
         </>
       )}
     </ActionForm>

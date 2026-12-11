@@ -51,7 +51,7 @@ export const getNewsPost = cache(async (slug: string): Promise<NewsPost | null> 
 export const getGallery = cache(async (): Promise<GalleryItem[]> =>
   safe<GalleryItem[]>([], () =>
     createPublicClient().from("gallery_items")
-      .select("id, title, caption, image_url, taken_on, project_id")
+      .select("id, title, caption, media_type, image_url, video_url, taken_on, project_id")
       .eq("is_published", true).order("created_at", { ascending: false }).limit(200)));
 
 export const getImpactReports = cache(async (): Promise<ImpactReport[]> =>

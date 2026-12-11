@@ -24,6 +24,7 @@ const securityHeaders = [
       `script-src 'self' 'unsafe-inline' ${process.env.NODE_ENV === "development" ? "'unsafe-eval'" : ""} https://challenges.cloudflare.com`,
       "style-src 'self' 'unsafe-inline'",
       `img-src 'self' data: blob: ${supabaseHost ? `https://${supabaseHost}` : ""}`,
+      `media-src 'self' blob: ${supabaseHost ? `https://${supabaseHost}` : ""}`,
       "font-src 'self' data:",
       `connect-src 'self' ${supabaseHost ? `https://${supabaseHost} wss://${supabaseHost}` : ""}`,
       "frame-src https://challenges.cloudflare.com",

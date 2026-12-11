@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { assertPermission, friendlyDbError } from "@/lib/auth";
-import { mediaPathFromUrl, removeUpload, storeUpload } from "@/lib/upload";
+import { assertPermission, AuthError, friendlyDbError } from "@/lib/auth";
+import { createVideoUpload, isVideoPath, mediaPathFromUrl, removeUpload, storeUpload, UploadError, verifyVideoUpload } from "@/lib/upload";
 import type { FormState } from "@/lib/validation";
 import { bool, fail, guard, int, isUuid, ok, optDate, optStr, slugify, str } from "./helpers";
 
@@ -214,13 +214,67 @@ export async function uploadGalleryItem(_: FormState, form: FormData): Promise<F
   });
 }
 
+/** Step 1 of a video upload: role check, then a one-time URL the browser uploads the file to. */
+export async function prepareGalleryVideo(info: { type: string; size: number }):
+  Promise<{ ok: true; path: string; signedUrl: string } | { ok: false; message: string }> {
+  try {
+    await assertPermission("content");
+    const { path, signedUrl } = await createVideoUpload(String(info?.type ?? ""), Number(info?.size));
+    return { ok: true, path, signedUrl };
+  } catch (e) {
+    if (e instanceof UploadError || e instanceof AuthError) return { ok: false, message: e.message };
+    console.error("[prepareGalleryVideo]", e);
+    return { ok: false, message: "The upload could not be started. Please try again." };
+  }
+}
+
+/** Step 2 of a video upload: checks the stored file, then saves the gallery entry. */
+export async function saveGalleryVideo(_: FormState, form: FormData): Promise<FormState> {
+  return guard(async () => {
+    const { supabase, userId } = await assertPermission("content");
+    const videoPath = str(form, "video_path");
+    if (!isVideoPath(videoPath)) return fail("Invalid video upload.");
+    const title = str(form, "title");
+    const consent = bool(form, "consent_confirmed");
+    if (title.length < 2 || !consent) {
+      await removeUpload("videos", videoPath);
+      return fail(!consent ? "You must confirm that consent has been obtained for this video." : "Please correct the highlighted fields.",
+        { ...(title.length < 2 ? { title: "Title is required" } : {}), ...(!consent ? { consent_confirmed: "Required" } : {}) });
+    }
+    const minors = bool(form, "contains_minors");
+    const projectId = str(form, "project_id");
+    const videoUrl = await verifyVideoUpload(videoPath);
+
+    // Optional poster frame captured in the browser; a video without one is still fine.
+    let poster: Awaited<ReturnType<typeof storeUpload>> = null;
+    try { poster = await storeUpload(form.get("poster") as File | null, { bucket: "media", folder: "gallery" }); } catch { poster = null; }
+
+    const publish = bool(form, "is_published") && !minors;
+    const { error } = await supabase.from("gallery_items").insert({
+      media_type: "video", title, caption: optStr(form, "caption"),
+      video_path: videoPath, video_url: videoUrl, image_path: poster?.path ?? null, image_url: poster?.publicUrl ?? null,
+      project_id: isUuid(projectId) ? projectId : null, taken_on: optDate(form, "taken_on"),
+      contains_minors: minors, consent_confirmed: consent, is_published: publish, created_by: userId,
+    });
+    if (error) {
+      await removeUpload("videos", videoPath);
+      await removeUpload("media", poster?.path);
+      return fail(friendlyDbError(error));
+    }
+    refreshPublic("/gallery");
+    return ok(minors
+      ? "Video uploaded. Because it includes children, it will stay hidden until a safeguarding approver signs off."
+      : publish ? "Video uploaded and published." : "Video uploaded as a draft.");
+  });
+}
+
 export async function setGalleryPublished(_: FormState, form: FormData): Promise<FormState> {
   return guard(async () => {
     const { supabase } = await assertPermission("content");
     const id = str(form, "id");
     if (!isUuid(id)) return fail("Invalid item.");
     const { error } = await supabase.from("gallery_items").update({ is_published: bool(form, "publish") }).eq("id", id);
-    if (error) return fail(error.code === "23514" ? "Photos of children need safeguarding approval before publishing." : friendlyDbError(error));
+    if (error) return fail(error.code === "23514" ? "Photos and videos of children need safeguarding approval before publishing." : friendlyDbError(error));
     refreshPublic("/gallery");
     return ok("Updated.");
   });
@@ -244,10 +298,11 @@ export async function deleteGalleryItem(_: FormState, form: FormData): Promise<F
     const { supabase } = await assertPermission("content");
     const id = str(form, "id");
     if (!isUuid(id)) return fail("Invalid item.");
-    const { data } = await supabase.from("gallery_items").select("image_path").eq("id", id).single();
+    const { data } = await supabase.from("gallery_items").select("image_path, video_path").eq("id", id).single();
     const { error } = await supabase.from("gallery_items").delete().eq("id", id);
     if (error) return fail(friendlyDbError(error));
     await removeUpload("media", data?.image_path);
+    await removeUpload("videos", data?.video_path);
     refreshPublic("/gallery");
     return ok("Deleted.");
   });
