@@ -87,10 +87,15 @@ The site **works without any configuration**. The public pages fall back to the 
    - with the Supabase CLI: `npx supabase link --project-ref <ref>` then `npx supabase db push`.
 3. **Auth → Providers → Email:** keep Email enabled. **Turn OFF "Allow new users to sign up".** Admins are invited only.
 4. **Auth → URL Configuration:** set *Site URL* to your site (e.g. `https://www.godsplanfoundation.com`). Add `http://localhost:3000/**` and your production URL followed by `/**` to *Redirect URLs*.
-5. **Email links.** Invite and password-reset emails land on `/auth/callback`, which works with Supabase's default templates. Once custom SMTP is configured you can also enable the branded templates in `supabase/templates/` (commented out in `supabase/config.jsonc`; the free plan refuses custom templates without custom SMTP), or set them by hand:
+5. **Email links.** The branded templates in `supabase/templates/` are active (set in `supabase/config.jsonc`). Their links go to `/auth/confirm`, which checks the one-time token on the server:
    - *Invite user*: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite&next=/admin/account`
    - *Reset password*: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/admin/account`
-6. For reliable email delivery in production, set up custom SMTP under **Auth → SMTP Settings** (e.g. Resend or Brevo free tiers). Supabase's built-in sender is rate-limited and only delivers to members of the Supabase organisation, so **custom SMTP is required before inviting other officers**.
+6. **Email sending (SMTP) — done.** Emails go through **Brevo** (free plan, up to 300 a day) from the address the Brevo account was opened with. The SMTP key lives only in `.env.local` as `BREVO_SMTP_KEY` (save it with `node scripts/save-smtp-key.mjs`, which hides what you paste) and reaches Supabase with:
+   ```
+   # PowerShell, in the project folder
+   $env:BREVO_SMTP_KEY = (Select-String '^BREVO_SMTP_KEY=' .env.local).Line.Split('=',2)[1]; npx supabase config push --yes
+   ```
+   Early emails from a new sender can land in spam or Promotions: ask officers to check there.
 7. **Project Settings → API:** copy the Project URL, the `anon` key and the `service_role` key into your environment variables (see below).
 8. **Create the first Super Admin** (no email needed):
    ```
@@ -145,10 +150,16 @@ See `.env.example`. **Never commit `.env.local`.** Only `NEXT_PUBLIC_*` values r
 | `RATE_LIMIT_SALT` | ✓ | **yes** | Random 32+ character string |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | optional | secret key **yes** | Free Cloudflare Turnstile anti-spam widget |
 | `TRUST_CLOUDFLARE_IP` | optional | | `true` only if the site sits behind Cloudflare's proxy |
+| `BREVO_SMTP_KEY` | local only | **yes** | Used only by `supabase config push`; never needed by the website or Netlify |
 
 ---
 
 ## 6. Deployment
+
+### Live setup (current)
+The site runs on **Netlify's free plan** at <https://gods-plan-foundation.netlify.app>. Netlify is linked to the private GitHub repository and **rebuilds automatically on every push to `main`**. Environment variables were copied from `.env.local` with `node scripts/netlify-setup.mjs` (run in a terminal where `netlify login` was done; it never prints values). Building locally with `netlify deploy --build` fails on Windows, so let Netlify build from GitHub.
+
+The options below are kept for reference.
 
 ### Option A: Vercel (simplest for Next.js)
 1. Push this folder to a private GitHub repository.
@@ -159,7 +170,7 @@ See `.env.example`. **Never commit `.env.local`.** Only `NEXT_PUBLIC_*` values r
 > **Cost note:** Vercel's free *Hobby* plan is meant for non-commercial personal use. Read Vercel's current terms; an organisation that takes donations may need the *Pro* plan (paid, per seat per month). **Netlify's free tier** also runs Next.js and is a good no-cost alternative: connect the repository and add the same environment variables.
 
 ### Connecting `godsplanfoundation.com`
-The domain has **not** been checked or registered. Check availability at any registrar (Namecheap, Cloudflare Registrar, Porkbun or a Ghanaian registrar). A `.com` usually costs around US$10–15 a year. After buying it:
+**Status (December 2026): `godsplanfoundation.com` is registered by someone else** (at Hostinger), so it cannot be bought. The foundation chose to stay on the free `netlify.app` address for now; `godsplanfoundation.org` was unregistered at the time of checking. If a domain is bought later, in Netlify use *Domain management → Add a domain*, then:
 1. In your host's dashboard (Vercel: *Settings → Domains*), add `godsplanfoundation.com` and `www.godsplanfoundation.com`.
 2. At the registrar, add the DNS records the host shows you (usually an `A` record for the bare domain and a `CNAME` for `www`). HTTPS is issued automatically.
 3. Set `www` as the primary domain and have the bare domain redirect to it.

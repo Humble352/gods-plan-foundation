@@ -1,4 +1,4 @@
-// One-time Netlify setup + production deploy, run from a terminal where `netlify login` was done.
+// One-time Netlify setup (site + environment variables), run from a terminal where `netlify login` was done.
 //
 //   node scripts/netlify-setup.mjs [site-name]
 //
@@ -6,7 +6,7 @@
 // - Copies the production environment variables from .env.local into Netlify
 //   (values are sent over HTTPS to Netlify's API and never printed).
 //   SUPABASE_DB_PASSWORD is deliberately NOT copied: the website never needs it.
-// - Links this folder to the site and runs `netlify deploy --build --prod`.
+// - Links this folder to the site and asks Netlify to rebuild from GitHub (main).
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -90,10 +90,10 @@ for (const [key, { value, secret }] of Object.entries(vars)) {
   console.log(`  set ${key}`);
 }
 
-// 3. Link this folder and deploy
+// 3. Link this folder and start a fresh build on Netlify's servers.
+// (A local `netlify deploy --build` fails on Windows; Netlify builds every push to main
+// from GitHub anyway, so we only ask it to rebuild so new env values take effect.)
 mkdirSync(join(root, ".netlify"), { recursive: true });
 writeFileSync(join(root, ".netlify", "state.json"), JSON.stringify({ siteId: site.id }, null, 2));
-console.log(`\nBuilding and deploying to ${siteUrl} …\n`);
-const r = cli(["deploy", "--build", "--prod", "--site", site.id], { capture: false });
-if (r.status !== 0) { console.error("\nDeploy failed (see above)."); process.exit(r.status ?? 1); }
-console.log(`\nLive at ${siteUrl}`);
+await api("createSiteBuild", { site_id: site.id });
+console.log(`\nRebuild started. It will be live at ${siteUrl} in a few minutes.`);
